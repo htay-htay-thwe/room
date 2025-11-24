@@ -1,0 +1,17 @@
+○ apache2.service - The Apache HTTP Server
+     Loaded: loaded (/lib/systemd/system/apache2.service; disabled; vendor preset: enabled)
+     Active: inactive (dead) since Wed 2025-11-19 18:18:06 UTC; 5 days ago
+       Docs: https://httpd.apache.org/docs/2.4/
+   Main PID: 15272 (code=exited, status=0/SUCCESS)
+        CPU: 5.377s
+
+Nov 19 17:59:35 UBUNTU-STELLARION systemd[1]: Reloading The Apache HTTP Server...
+Nov 19 17:59:35 UBUNTU-STELLARION apachectl[74429]: AH00558: apache2: Could not reliably determine the server's fully qualified domain name, using 127.0.1.1. Set the 'ServerName' directive globally to suppress this message
+Nov 19 17:59:35 UBUNTU-STELLARION systemd[1]: Reloaded The Apache HTTP Server.
+Nov 19 18:18:06 UBUNTU-STELLARION systemd[1]: Stopping The Apache HTTP Server...
+Nov 19 18:18:06 UBUNTU-STELLARION apachectl[78134]: AH00558: apache2: Could not reliably determine the server's fully qualified domain name, using 127.0.1.1. Set the 'ServerName' directive globally to suppress this message
+Nov 19 18:18:06 UBUNTU-STELLARION systemd[1]: apache2.service: Deactivated successfully.
+Nov 19 18:18:06 UBUNTU-STELLARION systemd[1]: Stopped The Apache HTTP Server.
+Nov 19 18:18:06 UBUNTU-STELLARION systemd[1]: apache2.service: Consumed 5.377s CPU time.
+Nov 21 11:34:13 UBUNTU-STELLARION systemd[1]: [0;1;38;5;185m[0;1;39m[0;1;38;5;185mapache2.service: Unit cannot be reloaded because it is inactive.[0m
+Nov 21 11:36:23 UBUNTU-STELLARION systemd[1]: [0;1;38;5;185m[0;1;39m[0;1;38;5;185mapache2.service: Unit cannot be reloaded because it is inactive.[0m

@@ -2,9 +2,34 @@
 // Handles authentication tokens, API calls, formatting, and lightweight UI utilities.
 
 (function initCommerceUtils(global) {
-    const TOKEN_KEYS = ['stellarion_jwt', 'stellarion_token', 'auth_token'];
-    const FALLBACK_USER_KEY = 'stellarion_user';
-    const API_BASE = global.STELLARION_API_BASE || 'http://localhost:3000';
+    const TOKEN_KEYS = ['stellarion_jwt', 'stellarion_token', 'auth_token', 'token'];
+    const USER_KEYS = ['stellarion_user', 'user'];
+
+    const normalizeBaseUrl = (value) => {
+        if (!value || typeof value !== 'string') {
+            return '';
+        }
+        const trimmed = value.trim();
+        if (!trimmed) {
+            return '';
+        }
+        return trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed;
+    };
+
+    const getDefaultApiBase = () => {
+        const provided = normalizeBaseUrl(global.STELLARION_API_BASE);
+        if (provided) {
+            return provided;
+        }
+        try {
+            return normalizeBaseUrl(global.location.origin) || '';
+        } catch (error) {
+            console.warn('Unable to infer API base from location:', error);
+            return '';
+        }
+    };
+
+    const API_BASE = getDefaultApiBase();
 
     const decodeBase64Url = (input) => {
         try {
@@ -55,13 +80,17 @@
     };
 
     const getStoredUser = () => {
-        try {
-            const raw = localStorage.getItem(FALLBACK_USER_KEY);
-            return raw ? JSON.parse(raw) : null;
-        } catch (error) {
-            console.warn('Failed to parse stored user information:', error);
-            return null;
+        for (const key of USER_KEYS) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (raw) {
+                    return JSON.parse(raw);
+                }
+            } catch (error) {
+                console.warn('Failed to parse stored user information:', error);
+            }
         }
+        return null;
     };
 
     const resolveUserFromToken = (token) => {
@@ -143,6 +172,20 @@
         return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(numeric);
     };
 
+    const buildUrl = (path) => {
+        if (!path) {
+            return API_BASE || '';
+        }
+        if (/^https?:\/\//i.test(path)) {
+            return path;
+        }
+        const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+        if (!API_BASE) {
+            return normalizedPath;
+        }
+        return `${API_BASE}${normalizedPath}`;
+    };
+
     const apiFetch = async (path, { method = 'GET', headers = {}, body = undefined, auth = true } = {}) => {
         const finalHeaders = new Headers(headers);
 
@@ -160,7 +203,7 @@
             finalHeaders.set('Content-Type', 'application/json');
         }
 
-        const response = await fetch(`${API_BASE}${path}`, {
+        const response = await fetch(buildUrl(path), {
             method,
             headers: finalHeaders,
             body: body && !(body instanceof FormData) ? JSON.stringify(body) : body
@@ -222,3 +265,4 @@
 
     global.Commerce = Commerce;
 })(window);
+

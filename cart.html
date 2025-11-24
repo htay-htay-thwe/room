@@ -571,6 +571,15 @@
                         throw new Error(result?.message || 'Unable to load cart');
                     }
                     currentCart = result.cart;
+                    if (!currentCart?.items || currentCart.items.length === 0) {
+                        const localCart = buildLocalCart();
+                        if (localCart.items.length > 0) {
+                            currentCart = localCart;
+                            renderCart(currentCart);
+                            showMessage('Showing items saved locally. Sign in to sync your cart.', 'info');
+                            return;
+                        }
+                    }
                     renderCart(currentCart);
                     showMessage('', 'info');
                 } catch (error) {
@@ -581,9 +590,16 @@
                         emptyState.hidden = true;
                         redirectToSignin();
                     } else {
-                        showMessage(error.message || 'Failed to load cart', 'error');
-                        cartSection.hidden = true;
-                        emptyState.hidden = false;
+                        const localCart = buildLocalCart();
+                        if (localCart.items.length > 0) {
+                            currentCart = localCart;
+                            renderCart(currentCart);
+                            showMessage('Showing items saved locally. They will sync once your connection is restored.', 'info');
+                        } else {
+                            showMessage(error.message || 'Failed to load cart', 'error');
+                            cartSection.hidden = true;
+                            emptyState.hidden = false;
+                        }
                     }
                 }
             };
@@ -713,3 +729,4 @@
     </script>
 </body>
 </html>
+

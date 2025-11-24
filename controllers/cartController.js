@@ -283,9 +283,122 @@ const removeCartItem = async (req, res) => {
     }
 };
 
+const syncCart = async (req, res) => {
+    let connection;
+    try {
+        const { userId, items } = req.body || {};
+        const normalizedUserId = ensureUserContext(req, userId);
+
+        if (!Array.isArray(items)) {
+            return res.status(400).json({ success: false, message: 'A valid items array is required.' });
+        }
+
+        const preparedItems = items
+            .map((item) => {
+                const idCandidates = [item?.modelId, item?.id, item?.productId, item?.cartItemId];
+                const resolvedModelId = idCandidates
+                    .map((candidate) => Number.parseInt(candidate, 10))
+                    .find((value) => Number.isFinite(value) && value > 0);
+
+                if (!resolvedModelId) {
+                    return null;
+                }
+
+                const quantity = normalizePositiveInt(item?.quantity, 1);
+                const unitPrice = toPrice(item?.unitPrice ?? item?.price);
+                const notes = typeof item?.notes === 'string' ? item.notes.trim().slice(0, 255) : null;
+
+                return {
+                    modelId: resolvedModelId,
+                    quantity,
+                    unitPrice,
+                    notes
+                };
+            })
+            .filter(Boolean);
+
+        if (items.length > 0 && preparedItems.length === 0) {
+            return res.status(400).json({ success: false, message: 'No valid cart items were provided.' });
+        }
+
+        connection = await getConnection();
+        await connection.beginTransaction();
+
+        if (preparedItems.length > 0) {
+            const uniqueModelIds = [...new Set(preparedItems.map((item) => item.modelId))];
+            const [models] = await connection.execute(
+                `SELECT id, price FROM 3d_models WHERE id IN (${uniqueModelIds.map(() => '?').join(', ')})`,
+                uniqueModelIds
+            );
+
+            const modelPriceMap = new Map(models.map((row) => [row.id, toPrice(row.price)]));
+            const missingModels = uniqueModelIds.filter((id) => !modelPriceMap.has(id));
+
+            if (missingModels.length > 0) {
+                await connection.rollback();
+                return res.status(404).json({ success: false, message: `Some items are no longer available. Missing ids: ${missingModels.join(', ')}` });
+            }
+
+            const insertValues = preparedItems
+                .map((item) => {
+                    const effectivePrice = item.unitPrice > 0 ? item.unitPrice : modelPriceMap.get(item.modelId);
+                    return {
+                        ...item,
+                        unitPrice: effectivePrice
+                    };
+                });
+
+            await connection.execute(
+                `DELETE FROM cart_items WHERE user_id = ?`,
+                [normalizedUserId]
+            );
+
+            const valuesClause = insertValues.map(() => '(?, ?, ?, ?, ?)').join(', ');
+            const params = [];
+            insertValues.forEach((item) => {
+                params.push(normalizedUserId, item.modelId, item.quantity, item.unitPrice, item.notes);
+            });
+
+            await connection.execute(
+                `INSERT INTO cart_items (user_id, model_id, quantity, unit_price, notes) VALUES ${valuesClause}`,
+                params
+            );
+        } else {
+            await connection.execute(
+                `DELETE FROM cart_items WHERE user_id = ?`,
+                [normalizedUserId]
+            );
+        }
+
+        const cart = await fetchCartSummary(connection, normalizedUserId);
+        await connection.commit();
+
+        res.json({
+            success: true,
+            message: 'Cart synchronized successfully.',
+            cart: {
+                userId: normalizedUserId,
+                ...cart
+            }
+        });
+    } catch (error) {
+        if (connection) {
+            await connection.rollback().catch(() => {});
+        }
+        console.error('Sync cart error:', error);
+        const status = error.statusCode || 500;
+        res.status(status).json({ success: false, message: error.statusCode ? error.message : 'Failed to sync cart.', error: error.message });
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+};
+
 module.exports = {
     addToCart,
     getCart,
     updateCartItem,
-    removeCartItem
+    removeCartItem,
+    syncCart
 };

@@ -289,6 +289,27 @@
                 }
             });
 
+            const syncCartToServer = async () => {
+                if (!userId || !cartSnapshot?.items?.length) {
+                    return;
+                }
+
+                const itemsPayload = cartSnapshot.items.map((item) => ({
+                    modelId: item.modelId ?? item.id ?? item.productId ?? item.cartItemId,
+                    quantity: Number.parseInt(item.quantity, 10) || 1,
+                    unitPrice: Number.parseFloat(item.unitPrice ?? item.price) || 0,
+                    notes: typeof item.notes === 'string' ? item.notes : null
+                }));
+
+                await Commerce.apiFetch('/api/cart/sync', {
+                    method: 'POST',
+                    body: {
+                        userId,
+                        items: itemsPayload
+                    }
+                });
+            };
+
             const handleSubmit = async (event) => {
                 event.preventDefault();
                 if (!cartSnapshot || !cartSnapshot.items || cartSnapshot.items.length === 0) {
@@ -306,6 +327,7 @@
                 try {
                     Commerce.setLoadingState(submitButton, true, { text: 'Placing order…' });
                     showMessage('Creating your order…', 'info');
+                    await syncCartToServer();
                     const result = await Commerce.apiFetch('/api/checkout', {
                         method: 'POST',
                         body: payload
